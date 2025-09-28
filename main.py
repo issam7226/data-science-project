@@ -17,10 +17,9 @@ def run_preprocess(raw_dataset_path):
         raw_df.to_csv(raw_dataset_path)
         print(f"✅ Raw dataset saved to {raw_dataset_path}")
 
-    processed_df = data_preprocessing.preprocess_data(raw_dataset_path)
     print("✅ Data preprocessing completed.")
     print(f"🚀 Processed data saved to {paths.PROCESSED_DATA}")
-    return processed_df
+
 
 
 def run_train():
@@ -37,29 +36,6 @@ def run_predict():
     # return preds
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Run the ML pipeline.")
-    parser.add_argument(
-        "--mode", choices=["preprocess", "train", "predict"], required=True,
-        help="Which step of the pipeline to run."
-    )
-    parser.add_argument(
-        "--raw_path", type=str, default=f"{paths.RAW_DATA}/full_cac40_macro_dataset.csv",
-        help="Path to the raw dataset CSV"
-    )
-    args = parser.parse_args()
-
-    print("🚀 Starting pipeline...")
-
-    if args.mode == "preprocess":
-        run_preprocess(args.raw_path)
-    elif args.mode == "train":
-        run_train()
-    elif args.mode == "predict":
-        run_predict()
-
-    print("🏁 Pipeline finished.")
 
 
-if __name__ == "__main__":
-    main()
+run_preprocess(paths.RAW_DATA + "/full_cac40_macro_dataset.csv")

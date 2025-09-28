@@ -4,8 +4,10 @@ import time
 from utils import paths
 from utils.config import target_variable, explanatory_variables
 import os
-
+from sklearn.pipeline import Pipeline
 from sklearn.base import BaseEstimator, TransformerMixin
+
+######### Basic Data Preprocessing Functions ########
 
 def load_data(file_path):
     import pandas as pd
@@ -22,6 +24,34 @@ def normalize_data(dataset):
     scaled_data = scaler.fit_transform(dataset)
     return scaled_data
 
+
+
+def datetime_indexation(data: pd.DataFrame) -> pd.DataFrame:
+    dataset = data.copy()
+    dataset["Date"] = pd.to_datetime(dataset["Date"], format="%Y-%m-%d")
+    dataset.set_index("Date", inplace=True)
+    dataset.sort_index(inplace=True)
+    dataset = dataset.asfreq("B").fillna(method="ffill")
+    return dataset
+
+
+
+######## Feature Engineering Transformers ########
+
+
+class AddRollingFeatures(BaseEstimator, TransformerMixin):
+    def __init__(self, window=3):
+        self.window = window
+
+    def fit(self, X, y=None):
+        assert isinstance(X, pd.DataFrame), "Input must be a pandas DataFrame"
+        assert self.window > 0, "Window size must be positive"
+        return self
+
+    def transform(self, X):
+        X_rolled = X.rolling(window=self.window, min_periods=1).mean()
+        X_rolled.columns = [f"{col}_rolling_mean_{self.window}" for col in X.columns]
+        return pd.concat([X, X_rolled], axis=1)
 
 
 class AddDeterministicVariables(BaseEstimator, TransformerMixin):
@@ -50,21 +80,7 @@ class AddDeterministicVariables(BaseEstimator, TransformerMixin):
         X["cos_t"] = np.cos(2 * np.pi * X["t"] / self.period)
         return X
 
-def test_date_features_extractor():
-    idx = pd.date_range("2025-01-01", periods=18, freq="D")
-    df = pd.DataFrame({"price": np.arange(18)*100}, index=idx)
 
-    transformer = AddDeterministicVariables()
-    result = transformer.fit_transform(df)
-
-    assert result.loc[idx[2], "t_squared"] == 4 
-    assert len(result) == len(df)
-    assert result.loc[idx[15], "t"] == 15.0
-    assert all(col in result.columns for col in ["t", "t_squared", "sin_t", "cos_t"])
-
-    print("All tests passed!")
-
-test_date_features_extractor()
  
 class ShiftSeries(BaseEstimator, TransformerMixin):
     def __init__(self, lags=[1, 2, 3, 4, 5]):
@@ -87,11 +103,8 @@ class ShiftSeries(BaseEstimator, TransformerMixin):
 
         # Decide whether to prepend history
         if self.history_ is not None and not X.index.equals(self.history_):
-            # test set → concat history 
             X_concat = pd.concat([self.last_history_, X])
-        else:
-            # training set → no need to concat
-            
+        else:            
             X_concat = X
 
         X_new = X.copy()
@@ -103,6 +116,11 @@ class ShiftSeries(BaseEstimator, TransformerMixin):
 
 
  
+
+
+
+#### Run tests
+
 def test_shift_series_continuity():
     # --- Create toy data ---
     X = pd.DataFrame({"y": range(1, 11)},  # values 1..10
@@ -170,52 +188,23 @@ def test_shift_series_continuity():
 
     print("✅ test_time_series_shift_transformer passed!")
 
+def test_date_features_extractor():
+    idx = pd.date_range("2025-01-01", periods=18, freq="D")
+    df = pd.DataFrame({"price": np.arange(18)*100}, index=idx)
 
+    transformer = AddDeterministicVariables()
+    result = transformer.fit_transform(df)
 
-def datetime_indexation(dataset):
-    dataset["Date"] = pd.to_datetime(dataset["Date"], format="%Y-%m-%d")
-    dataset.set_index("Date", inplace=True)
-    dataset.sort_index(inplace=True)
-    dataset = dataset.asfreq("B").fillna(method="ffill")
-    return dataset
+    assert result.loc[idx[2], "t_squared"] == 4 
+    assert len(result) == len(df)
+    assert result.loc[idx[15], "t"] == 15.0
+    assert all(col in result.columns for col in ["t", "t_squared", "sin_t", "cos_t"])
 
-def complete_dataset(dataset):
+    print("All tests passed!")
 
-    assert isinstance(dataset, pd.DataFrame), "Input must be a pandas DataFrame"
-    dataset = dataset.copy()
-    #holidays_days(dataset)
-    #dataset = add_determinist_function(dataset)
-   # dataset = pd.concat([dataset, shift_series(dataset[target_variable])], axis=1)
-    dataset.loc[dataset.isna()] = 0
+def test():
+    test_date_features_extractor()
+    test_shift_series_continuity()
 
-    patterns_indicators = [col for col in dataset.columns if col not in target_variable]
-    explanatory_variables.append(patterns_indicators)
-    with open("config.py", "a") as f:  # append mode
-        f.write(f"\nremaining_cols = {explanatory_variables}\n")
-    
-    return dataset
-
-def preprocess_data(file_path):
-    start = time.time()
-    raw_data = load_data(file_path)
-    datetime_indexation(raw_data)
-    raw_data[target_variable] = np.log1p(raw_data[target_variable])
-    raw_data[target_variable] = normalize_data(raw_data[target_variable])
-    processed_dataset = complete_dataset(raw_data)
-    end = time.time()
-    print(f"Data preprocessed in {end - start:.2f} seconds.")
-
-    os.makedirs(paths.PROCESSED_DATA, exist_ok=True)
-    save_path = os.path.join(paths.PROCESSED_DATA, "full_dataset_processed.csv")
-    processed_dataset.to_csv(save_path)
-    return processed_dataset
-
-
-test_shift_series_continuity()
-
-#if __name__ == "__main__":
-    #df = preprocess_data(os.pardir(paths.RAW_DATA, "full_cac40_macro_dataset.csv"))
-    #os.makedirs(paths.RAW_DATA, exist_ok=True)
-    #save_path = os.path.join(paths.RAW_DATA, "full_cac40_macro_dataset.csv")
-    #df.to_csv(save_path)
-    #print(f"✅ Dataset saved to: {save_path}")
+if __name__ == "__main__":
+    test()

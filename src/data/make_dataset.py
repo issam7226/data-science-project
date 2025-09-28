@@ -32,8 +32,8 @@ def build_full_dataset(start=config.DEFAULT_START, end=config.DEFAULT_END):
     return full
 
 if __name__ == "__main__":
-    df = build_full_dataset()
+    df = build_full_dataset().dropna(axis=1,how='all')
     os.makedirs(paths.RAW_DATA, exist_ok=True)
     save_path = os.path.join(paths.RAW_DATA, "full_cac40_macro_dataset.csv")
-    df.to_csv(save_path)
+    df.dropna(axis=1).to_csv(save_path)
     print(f"✅ Dataset saved to: {save_path}")
