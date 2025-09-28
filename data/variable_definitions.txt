@@ -1,0 +1,46 @@
+CAC40_Index: Benchmark French stock market index representing the 40 largest companies listed on Euronext Paris.
+Oil_WTI: West Texas Intermediate crude oil futures price.
+Oil_Brent: Brent crude oil futures price, a major global benchmark.
+Gold: Gold futures price (measured in USD per ounce).
+Aluminium: London Metal Exchange aluminum futures price (USD per metric ton).
+Cotton: Cotton futures price (proxy for textile industry raw material).
+EUR/USD: Exchange rate of Euro against US Dollar.
+Germany_10Y: 10-year German government bond yield (Bund).
+France_10Y: 10-year French government bond yield (OAT).
+
+
+AI.PA: Air Liquide – industrial gases and services for industry and health.
+AIR.PA: Airbus – aerospace and defense manufacturer.
+ALO.PA: Alstom – manufacturer of trains and rail transport systems.
+OR.PA: L'Oréal – global leader in cosmetics and beauty products.
+BN.PA: Danone – multinational food-products corporation.
+BNP.PA: BNP Paribas – international banking group.
+CAP.PA: Capgemini – consulting, technology, and outsourcing services.
+CA.PA: Carrefour – multinational retail corporation.
+ACA.PA: Crédit Agricole – French banking group.
+DSY.PA: Dassault Systèmes – 3D design and engineering software company.
+ENGI.PA: Engie – energy group specializing in electricity and natural gas.
+EL.PA: EssilorLuxottica – ophthalmic optics and eyewear company.
+ERF.PA: Eurofins Scientific – laboratory testing and bioanalytical services.
+KER.PA: Kering – luxury goods group (Gucci, Saint Laurent, etc.).
+LR.PA: Legrand – electrical and digital building infrastructure.
+MC.PA: LVMH – luxury goods conglomerate (Moët Hennessy Louis Vuitton).
+ML.PA: Michelin – tire manufacturing company.
+ORA.PA: Orange – telecommunications operator.
+RI.PA: Pernod Ricard – wine and spirits producer.
+PUB.PA: Publicis Groupe – advertising and communications group.
+RNO.PA: Renault – automobile manufacturer.
+SAF.PA: Safran – aerospace, defense, and security company.
+SAN.PA: Sanofi – multinational pharmaceutical company.
+SGO.PA: Saint-Gobain – building materials manufacturer.
+STLA.PA: Stellantis – automotive manufacturing group (Peugeot, Fiat, etc.).
+STM.PA: STMicroelectronics – semiconductor manufacturer.
+SU.PA: Schneider Electric – energy management and automation company.
+HO.PA: Thales – aerospace, defense, transport, and security systems.
+TEP.PA: Teleperformance – call center and business process outsourcing.
+TTE.PA: TotalEnergies – multinational energy company (oil, gas, renewables).
+URW.AS: Unibail-Rodamco-Westfield – commercial real estate company.
+VIE.PA: Veolia Environnement – water, waste, and energy management services.
+VIV.PA: Vivendi – media and entertainment group.
+WLN.PA: Worldline – payments and transactional services provider.
+DG.PA: Vinci – concessions and construction company.

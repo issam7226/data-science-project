@@ -16,13 +16,11 @@ Thumbs.db
 .idea/
 
 # Logs
-*.log
+*.log 
 
 # Data files
-data/
 *.csv
 *.h5
 
 # Secrets / configs
-config.py
 .env

@@ -22,3 +22,5 @@ def plot_all_columns(df: pd.DataFrame, output_dir="./result/plot_variable"):
 # Example usage:
 # df = pd.read_csv("your_dataset.csv")
 # plot_all_columns(df)
+
+
