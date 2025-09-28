@@ -83,22 +83,16 @@ target_variable = ['Airbus',
 'Technip Energies',
 'Thales',
 'Unibail-Rodamco-Westfield',
-'Veolia',
-'Vivendi',
 'Worldline',
 'Danone',
-'Bouygues',
-'Sodexo',
-'Safran',
 'Legrand',
 'Unilever',
 'Saint-Gobain',
 'CAC40_Index']
 
+
 explanatory_variables = ['Oil_WTI',
 'Oil_Brent',
 'Gold',
 'Aluminium',
-'Cotton',
-'Germany_10Y',
-'France_10Y']
+'Cotton']
