@@ -21,6 +21,7 @@ Thumbs.db
 # Data files
 *.csv
 *.h5
+.result/plot_variable/*.html
 
 # Secrets / configs
 .env
