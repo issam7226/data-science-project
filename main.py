@@ -2,7 +2,7 @@ import os
 import argparse
 import pandas as pd
 from sklearn.pipeline import Pipeline
-from data import make_dataset, data_preprocessing
+from data import make_dataset
 from utils.config import explanatory_variables
 from utils.paths import RAW_DATA
 import numpy as np
@@ -11,6 +11,7 @@ from sklearn.impute import SimpleImputer
 from data.data_preprocessing import AddDeterministicVariables, ShiftSeries
 from sklearn.compose import ColumnTransformer
 from sklearn.preprocessing import OneHotEncoder
+from visualization.plot import plot_all_columns
 
 raw_dataset_path = RAW_DATA + "/full_cac40_macro_dataset.csv"
 
@@ -102,4 +103,6 @@ X_test_processed.to_csv("data/processed/X_test_processed.csv")
 y_train.to_csv("data/processed/y_train.csv")
 y_test.to_csv("data/processed/y_test.csv")
 
+plot_all_columns(raw_df)
 # Also save the fitted pipeline for later inference
+
