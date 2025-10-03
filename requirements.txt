@@ -17,3 +17,4 @@ rich
 yfinance
 pmdarima
 -e .
+pytest

@@ -55,64 +55,95 @@ class AddRollingFeatures(BaseEstimator, TransformerMixin):
 
 
 class AddDeterministicVariables(BaseEstimator, TransformerMixin):
-    def __init__(self, period=5):
+    def __init__(self, period=5, tendencies=None, indicators=None):
+        """
+        period : int
+            Period for seasonal sin/cos terms
+        tendencies : list or None
+            Which trend/seasonal features to add, e.g. ["t", "t_squared", "sin_t", "cos_t"]
+        indicators : list or None
+            Which calendar indicators to add, e.g. ["dayofweek", "month", "day"]
+        """
         self.period = period
+        self.tendencies = tendencies or ["t", "t_squared", "sin_t", "cos_t"]
+        self.indicators = indicators or ["dayofweek", "month", "day"]
         self.first_index = None
 
-    def fit(self, X):
+        self.functions_map = {
+            "t": lambda t: t,
+            "t_squared": lambda t: np.square(t),
+            "sin_t": lambda t: np.sin(2 * np.pi * t / self.period),
+            "cos_t": lambda t: np.cos(2 * np.pi * t / self.period),
+        }
+
+    def fit(self, X, y=None):
         assert isinstance(X, pd.DataFrame), "Input must be a pandas DataFrame"
-        assert isinstance(X.index, pd.DatetimeIndex), "DataFrame index must be a RangeIndex"
-
+        assert isinstance(X.index, pd.DatetimeIndex), "DataFrame index must be a DatetimeIndex"
         self.first_index = X.index[0]
+        return self
 
-        return self  
+    def transform(self, X, y=None):
+        X = X.copy()  # avoid modifying original dataframe
 
-    def transform(self, X):
-        X["dayoftheweek"] = X.index.dayofweek
-        X["month"] = X.index.month
-        X["day_of_week"] = X.index.day
+        # Create t = number of days since start
+        t_values = (X.index - self.first_index).days
 
-        for idx in X.index:
-            X.loc[idx, "t"] =  (idx - self.first_index).days
+        # Add trend/seasonality
+        for tendency in self.tendencies:
+            if tendency in self.functions_map:
+                X[tendency] = self.functions_map[tendency](t_values)
 
-        X["t_squared"] = X["t"] ** 2
-        X["sin_t"] = np.sin(2 * np.pi * X["t"] / self.period)
-        X["cos_t"] = np.cos(2 * np.pi * X["t"] / self.period)
+        # Add calendar indicators
+        for indicator in self.indicators:
+            if indicator == "dayofweek":
+                X["dayofweek"] = X.index.dayofweek
+            elif indicator == "month":
+                X["month"] = X.index.month
+            elif indicator == "day":
+                X["day"] = X.index.day
+
         return X
 
 
- 
 class ShiftSeries(BaseEstimator, TransformerMixin):
     def __init__(self, lags=[1, 2, 3, 4, 5]):
         self.lags = lags
-        self.columns_ = None
-        self.history_ = None  # store last rows of train
+        self.y_name_ = None
+        self.y_full_ = None
 
-    def fit(self, X, y=None):
+    def fit(self, X, y):
         assert isinstance(X, pd.DataFrame), "X must be a pandas DataFrame"
         assert isinstance(X.index, pd.DatetimeIndex), "X index must be a DatetimeIndex"
-        self.columns_ = X.columns if y is None else y.columns
+        assert isinstance(y, (pd.Series, pd.DataFrame)), "y must be Series or DataFrame"
+        assert len(X) == len(y), "X and y must have the same length"
 
-        # Save the last max(lags) rows of X
-        self.last_history_ = X.tail(max(self.lags)).copy()
-        self.history_ = X.index
+        if isinstance(y, pd.Series):
+            self.y_name_ = y.name or "y"
+            y_df = y.to_frame()
+        else:
+            if y.shape[1] != 1:
+                raise ValueError("Only single-output y supported")
+            self.y_name_ = y.columns[0]
+            y_df = y.copy()
+
+        y_df = y_df.copy()
+        y_df.index = X.index  # align index
+        self.y_full_ = y_df
+
         return self
 
-    def transform(self, X):
+    def transform(self, X, y=None):
         assert isinstance(X, pd.DataFrame), "X must be a pandas DataFrame"
 
-        # Decide whether to prepend history
-        if self.history_ is not None and not X.index.equals(self.history_):
-            X_concat = pd.concat([self.last_history_, X])
-        else:            
-            X_concat = X
-
         X_new = X.copy()
-        for col in self.columns_:
-            for lag in self.lags:
-                shifted = X_concat[col].shift(lag).reindex(X.index)  # 🔑 reindex
-                X_new[f"{col}_lag_{lag}"] = shifted
+
+        for lag in self.lags:
+            lagged_series = self.y_full_.shift(-lag)
+            lagged_series = lagged_series.reindex(X.index)  # align properly
+            X_new[f"{self.y_name_}_lag_{lag}"] = lagged_series
+   
         return X_new
+
 
 
  
@@ -120,73 +151,59 @@ class ShiftSeries(BaseEstimator, TransformerMixin):
 
 
 #### Run tests
+import pytest
+from sklearn.utils.validation import check_is_fitted
 
-def test_shift_series_continuity():
-    # --- Create toy data ---
-    X = pd.DataFrame({"y": range(1, 11)},  # values 1..10
-                     index=pd.date_range("2023-01-01", periods=10, freq="D"))
+def test_shift_series_transformer():
+    # Create a toy dataset
+    date_index = pd.date_range("2021-01-01", periods=10, freq="D")
+    X = pd.DataFrame({"feature": np.arange(10)}, index=date_index)
+    y = pd.Series(np.arange(10) * 10, index=date_index, name="target")
 
-    X_train = X.iloc[:7]  # rows 1..7
-    X_test = X.iloc[7:]   # rows 8..10
+    # Instantiate transformer
+    transformer = ShiftSeries(lags=[1, 2, 3])
 
-    # --- Fit transformer ---
-    ts = ShiftSeries(lags=[1, 2])
-    ts.fit(X_train)
+    # --- Test fit ---
+    transformer.fit(X, y)
+    # Check that y_full_ is stored correctly
+    assert isinstance(transformer.y_full_, pd.DataFrame)
+    assert transformer.y_full_.shape[0] == len(X)
+    assert transformer.y_name_ == "target"
 
-    X_train = ts.transform(X_train)
-    # --- Transform test set ---
-    X_test_transformed = ts.transform(X_test)
+    # --- Test transform ---
+    X_transformed = transformer.transform(X)
+    assert X_transformed.isna().sum().sum() != len(y)
+    print(X_transformed)
+    # Original features must be preserved
+    assert "feature" in X_transformed.columns
+    # Lagged features must be added
+    for lag in [1, 2, 3]:
+        colname = f"target_lag_{lag}"
+        assert colname in X_transformed.columns
+        # Check correctness of lagging
+        expected = y.shift(lag).reindex(X.index)
+        pd.testing.assert_series_equal(
+            X_transformed[colname], expected, check_names=False
+        )
 
-    # --- Assertions ---
-    # Day 8 should have lag_1 = 7 (from train) and lag_2 = 6 (from train)
-    assert X_test_transformed.loc["2023-01-08", "y_lag_1"] == 7
-    assert X_test_transformed.loc["2023-01-08", "y_lag_2"] == 6
+    # --- Test edge cases ---
+    # y as DataFrame
+    y_df = y.to_frame()
+    transformer.fit(X, y_df)
+    X_transformed = transformer.transform(X)
+    assert all(f"target_lag_{lag}" in X_transformed.columns for lag in [1, 2, 3])
 
-    # Day 9 should have lag_1 = 8 (from test) and lag_2 = 7
-    assert X_test_transformed.loc["2023-01-09", "y_lag_1"] == 8
-    assert X_test_transformed.loc["2023-01-09", "y_lag_2"] == 7
+    # Incorrect input type for X
+    with pytest.raises(AssertionError):
+        transformer.fit(np.arange(10), y)
 
-    # Day 10 should have lag_1 = 9, lag_2 = 8
-    assert X_test_transformed.loc["2023-01-10", "y_lag_1"] == 9
-    assert X_test_transformed.loc["2023-01-10", "y_lag_2"] == 8
+    # Incorrect input type for y
+    with pytest.raises(AssertionError):
+        transformer.fit(X, np.arange(10))
 
-    # --- Create toy dataset ---
-    X = pd.DataFrame({"y": range(1, 11)},
-                     index=pd.date_range("2023-01-01", periods=10, freq="D"))
-
-    X_train = X.iloc[:7]  # days 1–7
-    X_test = X.iloc[7:]   # days 8–10
-
-    # --- Fit transformer ---
-    transformer = ShiftSeries(lags=[1, 2])
-    transformer.fit(X_train) 
-
-    # Check history stored
-    assert transformer.last_history_.shape[0] == max(transformer.lags)
-    assert (transformer.last_history_.index == X_train.tail(max(transformer.lags)).index).all()
-
-    # --- Transform training set ---
-    X_train_t = transformer.transform(X_train)
-
-    # Train transform: indices should match and lagged columns should have NaN for first rows
-    assert (X_train_t.index == X_train.index).all()
-    assert pd.isna(X_train_t.iloc[0]["y_lag_1"])
-    assert pd.isna(X_train_t.iloc[1]["y_lag_2"])
-
-    # --- Transform test set ---
-    X_test_t = transformer.transform(X_test)
-
-    # Test transform: indices should match
-    assert (X_test_t.index == X_test.index).all()
-
-    # Day 8 should have lag_1 = last row of train, lag_2 = second last row of train
-    assert X_test_t.loc["2023-01-08", "y_lag_1"] == X_train.iloc[-1]["y"]
-    assert X_test_t.loc["2023-01-08", "y_lag_2"] == X_train.iloc[-2]["y"]
-
-    # Day 9 should lag off test values
-    assert X_test_t.loc["2023-01-09", "y_lag_1"] == X_test.loc["2023-01-08", "y"]
-
-    print("✅ test_time_series_shift_transformer passed!")
+    # y with multiple columns
+    with pytest.raises(ValueError):
+        transformer.fit(X, pd.DataFrame({"a": y, "b": y}))
 
 def test_date_features_extractor():
     idx = pd.date_range("2025-01-01", periods=18, freq="D")
@@ -204,7 +221,7 @@ def test_date_features_extractor():
 
 def test():
     test_date_features_extractor()
-    test_shift_series_continuity()
+    test_shift_series_transformer()
 
 if __name__ == "__main__":
     test()

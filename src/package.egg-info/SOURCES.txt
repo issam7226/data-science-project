@@ -11,6 +11,9 @@ src/package.egg-info/dependency_links.txt
 src/package.egg-info/top_level.txt
 src/utils/__init__.py
 src/utils/config.py
+src/utils/maths.py
 src/utils/paths.py
 src/visualization/__init__.py
 src/visualization/plot.py
+src/visualization/stats.py
+tests/test_model.py
