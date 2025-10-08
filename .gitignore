@@ -19,7 +19,8 @@ Thumbs.db
 *.log 
 
 # Data files
-*.csv
+/data/processed/*.csv
+/data/raw/*.csv
 *.h5
 /result/plot_variable/*.html
 

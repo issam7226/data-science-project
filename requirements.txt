@@ -18,3 +18,5 @@ yfinance
 pmdarima
 -e .
 pytest
+prophet
+streamlit

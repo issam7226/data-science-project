@@ -26,10 +26,11 @@ def normalize_data(dataset):
 
 
 
-def datetime_indexation(data: pd.DataFrame) -> pd.DataFrame:
+def datetime_indexation(data: pd.DataFrame, datetime_index: bool = True) -> pd.DataFrame:
     dataset = data.copy()
-    dataset["Date"] = pd.to_datetime(dataset["Date"], format="%Y-%m-%d")
-    dataset.set_index("Date", inplace=True)
+    if datetime_index:
+        dataset["Date"] = pd.to_datetime(dataset["Date"], format="%Y-%m-%d")
+        dataset.set_index("Date", inplace=True)
     dataset.sort_index(inplace=True)
     dataset = dataset.asfreq("B").fillna(method="ffill")
     return dataset
