@@ -1,6 +1,5 @@
 {
     "changepoint_prior_scale": 1.1537243023431578,
     "seasonality_mode": "additive",
-    "seasonality_prior_scale": 43.754266547555716,
-    "rmse": 158.78083467936918
+    "seasonality_prior_scale": 43.754266547555716
 }

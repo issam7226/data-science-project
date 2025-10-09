@@ -39,10 +39,17 @@ def hyperparameters_searchs(model, grid, X_train, y_train, n_splits=5, n_iter=20
         Best hyperparameters found
     """
 
+    assert isinstance(X_train, (pd.DataFrame, np.ndarray)), "X_train must be a DataFrame or ndarray"
+    assert isinstance(y_train, pd.Series), "y_train must be a pandas Series"
+    assert len(X_train) == len(y_train), "X_train and y_train must have the same length"
+    assert isinstance(y_train.index, pd.DatetimeIndex), "y_train index must be a DateTimeIndex"
     # Ensure chronological order
-    X_train = X_train.sort_index()
-    y_train = y_train.sort_index().values.ravel()
+    if type(X_train) is pd.DataFrame:
+        X_train = X_train.sort_index()
+    else:
+        X_train = pd.DataFrame(X_train, index=y_train.index).sort_index()
 
+    y_train = y_train.sort_index()
     # Define a time series split
     tscv = TimeSeriesSplit(n_splits=n_splits)
 
@@ -62,7 +69,7 @@ def hyperparameters_searchs(model, grid, X_train, y_train, n_splits=5, n_iter=20
     search.fit(X_train, y_train)
 
     # ✅ Define result folder
-    result_path = os.path.join(PROJECT_ROOT, "result", model.__name__)
+    result_path = os.path.join(PROJECT_ROOT, "result", y_train.name,model.__name__)
     os.makedirs(result_path, exist_ok=True)
 
     # ✅ Save results
@@ -74,7 +81,7 @@ def hyperparameters_searchs(model, grid, X_train, y_train, n_splits=5, n_iter=20
                      for k, v in search.best_params_.items()}
 
     with open(os.path.join(result_path, "best_params.json"), "w") as f:
-        json.dump(best_params_clean, f, indent=4)
+        json.dump(best_params_clean, f, indent=4)   
 
     print(f"Best score ({scoring}): {search.best_score_:.4f}")
     print("Best parameters found:")
@@ -110,8 +117,7 @@ def prophet_grid_search(y_train, grid, n_iter=150, n_splits=5, scoring="rmse", v
         Best hyperparameters found
     """
 
-    # Ensure time order
-    y_train = y_train.sort_index()
+
     dates = y_train.index
     n = len(dates)
 
@@ -169,8 +175,10 @@ def prophet_grid_search(y_train, grid, n_iter=150, n_splits=5, scoring="rmse", v
     results_df = pd.DataFrame(results).sort_values(by=scoring).reset_index(drop=True)
     best_params = results_df.iloc[0].drop(columns=[scoring]).to_dict()
 
+    del best_params[score]
+
     # === Save results ===
-    result_path = os.path.join(PROJECT_ROOT, "result", "Prophet")
+    result_path = os.path.join(PROJECT_ROOT, "result", y_train.name,"Prophet")
     os.makedirs(result_path, exist_ok=True)
 
     results_df.to_csv(os.path.join(result_path, "cv_results.csv"), index=False)

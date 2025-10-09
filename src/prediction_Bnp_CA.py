@@ -7,7 +7,7 @@ from utils.paths import RAW_DATA
 import numpy as np
 from sklearn.preprocessing import MinMaxScaler, StandardScaler 
 from sklearn.impute import SimpleImputer
-from data.data_preprocessing import AddDeterministicVariables, ShiftSeries
+from data.data_preprocessing import AddDeterministicVariables
 from sklearn.compose import ColumnTransformer
 from sklearn.preprocessing import OneHotEncoder
 from visualization.plot import plot_all_columns, plot_multi_predictions
@@ -18,6 +18,8 @@ from sklearn.ensemble import RandomForestRegressor
 from xgboost import XGBRegressor
 from utils.paths import PROJECT_ROOT
 from models.predict import EWA
+from models.predict import search_fit_predict
+from utils.config import hyperparam_grid_forall_instance as param_grid
 
 raw_dataset_path = RAW_DATA + "/full_cac40_macro_dataset.csv"
 
@@ -32,7 +34,7 @@ else:
     print(f"✅ Raw dataset saved to {raw_dataset_path}")
 
 X = np.log(raw_df[explanatory_variables])
-y = raw_df[["BNP Paribas"]]
+y = raw_df[["BNP Paribas","Crédit Agricole"]]  
 
 # Chronological split index
 split_idx = int(len(raw_df) * 0.7)
@@ -52,7 +54,9 @@ print("Number of Nan value for explanatory variable before preprocessing is:", X
 
 # PREPROCESSING TARGET VARIABLES
 scaler = MinMaxScaler().set_output(transform="pandas")
-y = scaler.fit_transform(np.log(y))
+
+y_train = scaler.fit_transform(np.log(y_train))
+y_test = scaler.transform(np.log(y_test))
 
 
 #Preprocessing explanatory variables
@@ -105,87 +109,91 @@ print("✅ Data preprocessing completed.")
 # Path to the folder
 processed_dir = "data/processed"
 
+
+
 # Create folder if it doesn't exist
 if not os.path.exists(processed_dir):
     os.makedirs(processed_dir)
     #We save our new datas 
     X_train_processed.to_csv("data/processed/X_train_processed.csv")
     X_test_processed.to_csv("data/processed/X_test_processed.csv")
-    y_train.to_csv("data/processed/y_train.csv")
-    y_test.to_csv("data/processed/y_test.csv")
+
+    if not os.path.exists(processed_dir+"/y_train.csv") and not os.path.exists(processed_dir+"/y_test.csv"):
+        y_train.to_csv("data/processed/y_train.csv")
+        y_test.to_csv("data/processed/y_test.csv")
 
     plot_all_columns(raw_df)
 # Also save the fitted pipeline for later inference
 
-# Liste des instances
-instances = [LassoCV, LinearRegression, Prophet, RandomForestRegressor, XGBRegressor]
-
-# DataFrame global pour toutes les prédictions
-df_all_preds = pd.DataFrame()
 
 # Liste des modèles à traiter
 instances = [LassoCV, LinearRegression, Prophet, RandomForestRegressor, XGBRegressor]
 
 # DataFrame global des prédictions
-df_all_preds = pd.DataFrame()
 
-for instance in instances:
-    name_instance = instance.__name__
-    print(f"\n🔍 Processing model: {name_instance}")
 
-    # --- 1️⃣ Charger les hyperparamètres (si disponibles) ---
-    best_params_path = os.path.join(PROJECT_ROOT, "result", name_instance, "best_params.json")
-    best_params = {}
+for col in y_train.columns:
+    
+    df_all_preds = pd.DataFrame()
+    for model in instances:
+        print(f"\n🔍 Processing model: {model.__name__} for target: {col}")
 
-    if os.path.exists(best_params_path):
+        results = search_fit_predict(model, X_train_processed, y_train[col], X_test_processed, y_test[col], param_grid[model])
+
+
+        name_instance = model.__name__
+        print(f"\n🔍 Processing model: {name_instance}")
+
+        # --- 1️⃣ Charger les hyperparamètres  ---
+        best_params_path = os.path.join(PROJECT_ROOT, "result", col, name_instance, "best_params.json")
+        best_params = {}
+
+
+        # --- 2️⃣ Charger les prédictions ---
+        result_path = os.path.join(PROJECT_ROOT, "result", col, name_instance)
+        pred_path = os.path.join(result_path, "prediction_results.csv")
+        all_results_path = os.path.join(PROJECT_ROOT, "result", col, "all_predictions.csv")
+
+        if not os.path.exists(pred_path) or not os.path.exists(all_results_path):
+            print(f"  ⚠️ No prediction_results.csv found for {name_instance}, skipping.")
+            continue
+
         try:
-            with open(best_params_path, "r") as f:
-                best_params = json.load(f)
-            print(f"  ✅ Loaded best_params.json for {name_instance}")
-        except json.JSONDecodeError:
-            print(f"  ⚠️ Invalid JSON in {best_params_path}")
-    else:
-        print(f"  ⚠️ No best_params.json found for {name_instance} (skipping param load)")
+            if os.path.exists(all_results_path):
+                df_all_preds = pd.read_csv(all_results_path)
+                print(f"  ✅ Loaded existing all_predictions.csv for {col}, skipping to next model.")
+                continue
+            else:
+                df_pred = pd.read_csv(pred_path)
+                print(f"  ✅ Loaded prediction_results.csv for {name_instance}")
 
-    # --- 2️⃣ Charger les prédictions ---
-    result_path = os.path.join(PROJECT_ROOT, "result", name_instance)
-    pred_path = os.path.join(result_path, "prediction_results.csv")
+            # 🧹 Supprimer colonne "ds" si elle existe (Prophet)
+            if "ds" in df_pred.columns:
+                df_pred = df_pred.drop(columns=["ds"])
 
-    if not os.path.exists(pred_path):
-        print(f"  ⚠️ No prediction_results.csv found for {name_instance}, skipping.")
-        continue
+            # ✅ S'assurer que la colonne est bien nommée
+            col_name = f"{name_instance}"
+            if col_name not in df_pred.columns:
+                df_pred.columns = [col_name]
 
-    try:
-        df_pred = pd.read_csv(pred_path)
-        print(f"  ✅ Loaded prediction_results.csv for {name_instance}")
+            # 🔗 Fusionner dans le dataframe global
+            if df_all_preds.empty:
+                df_all_preds = df_pred.copy()
+            else:
+                df_all_preds = pd.concat([df_all_preds, df_pred], axis=1)
 
-        # 🧹 Supprimer colonne "ds" si elle existe (Prophet)
-        if "ds" in df_pred.columns:
-            df_pred = df_pred.drop(columns=["ds"])
+        except Exception as e:
+            print(f"  ❌ Error reading {pred_path}: {e}")
+            continue
+    
+        # --- 3️⃣ Sauvegarde du fichier final ---
+        y_pred, weights = EWA(df_all_preds, y_test[col], eta=0.001)
+        df_all_preds["EWA_predicts"] = y_pred
 
-        # ✅ S'assurer que la colonne est bien nommée
-        col_name = f"{name_instance}"
-        if col_name not in df_pred.columns:
-            df_pred.columns = [col_name]
+        output_path = os.path.join(PROJECT_ROOT, "result", col, "all_predictions.csv")
+        os.makedirs(os.path.dirname(output_path), exist_ok=True)
+        df_all_preds.to_csv(output_path, index=False)
 
-        # 🔗 Fusionner dans le dataframe global
-        if df_all_preds.empty:
-            df_all_preds = df_pred.copy()
-        else:
-            df_all_preds = pd.concat([df_all_preds, df_pred], axis=1)
+        print(f"\n📁 All predictions saved to: {output_path}")
 
-    except Exception as e:
-        print(f"  ❌ Error reading {pred_path}: {e}")
-        continue
-
-# --- 3️⃣ Sauvegarde du fichier final ---
-y_pred, weights = EWA(df_all_preds, y_test, eta=0.001)
-df_all_preds["EWA_predicts"] = y_pred
-
-output_path = os.path.join(PROJECT_ROOT, "result", "all_predictions.csv")
-os.makedirs(os.path.dirname(output_path), exist_ok=True)
-df_all_preds.to_csv(output_path, index=False)
-
-print(f"\n📁 All predictions saved to: {output_path}")
-
-plot_multi_predictions(y_train, y_test, df_all_preds)
+    plot_multi_predictions(y_train[col], y_test[col], df_all_preds)

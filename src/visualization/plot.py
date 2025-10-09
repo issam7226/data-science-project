@@ -20,13 +20,7 @@ def plot_all_columns(df: pd.DataFrame, output_dir="./result/plot_variable"):
             fig.write_html(f"{output_dir}/{col}.html")
             print(f"Saved plot for {col} -> {output_dir}/{col}.html")
 
-# Example usage:
-# df = pd.read_csv("your_dataset.csv")
-# plot_all_columns(df)
 
-import pandas as pd
-import plotly.express as px
-import numpy as np
 
 def plot_ols_time_series(y_train, y_test, y_pred, title="OLS Regression Fit and Predictions"):
     """
@@ -163,3 +157,101 @@ def plot_multi_predictions(y_train, y_test, y_pred_df, title="Model Predictions 
     )
 
     fig.show()
+
+def residuals_vs_true_plot(y_true, y_pred, title="Residuals vs True Values"):
+    """
+    Plots residuals against true values to assess prediction errors.
+
+    Parameters
+    ----------
+    y_true : array-like
+        True target values.
+    y_pred : array-like
+        Predicted target values.
+    title : str, optional
+        Title of the plot.
+    """
+
+    # --- Convert to Series if needed ---
+    if not isinstance(y_true, pd.Series):
+        y_true = pd.Series(np.ravel(y_true), name="True Values")
+    if not isinstance(y_pred, pd.Series):
+        y_pred = pd.Series(np.ravel(y_pred), index=y_true.index, name="Predicted Values")
+
+    # --- Calculate residuals ---
+    residuals = y_true - y_pred
+
+    # --- Create DataFrame for plotting ---
+    df_residuals = pd.DataFrame({
+        "True Values": y_true,
+        "Residuals": residuals
+    })
+
+    # --- Plot ---
+    fig = px.scatter(
+        df_residuals,
+        x="True Values",
+        y="Residuals",
+        title=title,
+        labels={"True Values": "True Values", "Residuals": "Residuals"}
+    )
+
+    fig.add_hline(y=0, line_dash="dash", line_color="red")
+
+    fig.update_layout(template="plotly_white", hovermode="closest")
+    fig.show()
+
+def qqplot(y_true, y_pred, title="Q-Q Plot of Residuals"):
+    """
+    Generates a Q-Q plot to assess if residuals follow a normal distribution.
+
+    Parameters
+    ----------
+    y_true : array-like
+        True target values.
+    y_pred : array-like
+        Predicted target values.
+    title : str, optional
+        Title of the plot.
+    """
+
+    import scipy.stats as stats
+
+    # --- Convert to Series if needed ---
+    if not isinstance(y_true, pd.Series):
+        y_true = pd.Series(np.ravel(y_true), name="True Values")
+    if not isinstance(y_pred, pd.Series):
+        y_pred = pd.Series(np.ravel(y_pred), index=y_true.index, name="Predicted Values")
+
+    # --- Calculate residuals ---
+    residuals = y_true - y_pred
+
+    # --- Q-Q Plot ---
+    qq = stats.probplot(residuals, dist="norm", plot=None)
+    theoretical_quantiles = qq[0][0]
+    sample_quantiles = qq[0][1]
+
+    df_qq = pd.DataFrame({
+        "Theoretical Quantiles": theoretical_quantiles,
+        "Sample Quantiles": sample_quantiles
+    })
+
+    fig = px.scatter(
+        df_qq,
+        x="Theoretical Quantiles",
+        y="Sample Quantiles",
+        title=title,
+        labels={"Theoretical Quantiles": "Theoretical Quantiles", "Sample Quantiles": "Sample Quantiles"}
+    )
+
+    # Add 45-degree line
+    min_val = min(df_qq.min())
+    max_val = max(df_qq.max())
+    fig.add_trace(go.Scatter(
+        x=[min_val, max_val],
+        y=[min_val, max_val],
+        mode="lines",
+        line=dict(color="red", dash="dash"),
+        name="y=x"
+    )) 
+

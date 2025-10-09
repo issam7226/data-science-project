@@ -1,0 +1,9 @@
+{
+    "tol": 0.001,
+    "positive": false,
+    "max_iter": 10000,
+    "fit_intercept": true,
+    "eps": 0.0098999009009009,
+    "cv": 5,
+    "alphas": 5520
+}

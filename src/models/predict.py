@@ -3,6 +3,7 @@ import numpy as np
 import os
 from utils.paths import PROJECT_ROOT
 from prophet import Prophet  # Prophet import correct
+from models.search_param import hyperparameters_searchs, prophet_grid_search
 
 def expanding_monthly_forecast(model, X_train, y_train, X_test, y_test, param={}):
     """
@@ -31,8 +32,8 @@ def expanding_monthly_forecast(model, X_train, y_train, X_test, y_test, param={}
         # If no days, skip (shouldn't happen)
         if y_curr.empty:
             continue
-
-        if model.__name__ == Prophet.__name__:
+        
+        if  model == Prophet:
             # Prophet only uses the time index
             df_hist = pd.DataFrame({
                 "ds": y_hist.index,
@@ -50,6 +51,7 @@ def expanding_monthly_forecast(model, X_train, y_train, X_test, y_test, param={}
             # sklearn-like model
             X_curr = X_test.loc[mask_month]
             model_ = model(**param)
+
             model_.fit(X_hist, np.ravel(y_hist))
             y_pred = model_.predict(X_curr).ravel()
 
@@ -79,12 +81,14 @@ def expanding_monthly_forecast(model, X_train, y_train, X_test, y_test, param={}
     y_pred_series.name = model.__name__
 
     # --- Save results ---
-    result_path = os.path.join(PROJECT_ROOT, "result", model.__name__)
+
+    name_target = y_test.columns[0] if isinstance(y_test, pd.DataFrame) else y_test.name
+    result_path = os.path.join(PROJECT_ROOT, "result", name_target,model.__name__)
     os.makedirs(result_path, exist_ok=True)
 
     prediction_results = pd.DataFrame({
         "ds": y_pred_series.index,
-        "y_pred": y_pred_series.values
+        model.__name__: y_pred_series.values
     })
     prediction_results.to_csv(os.path.join(result_path, "prediction_results.csv"), index=False)
 
@@ -126,7 +130,8 @@ def EWA(df_predict_all, y_true, eta=0.5, loss_func="squared"):
 
     for t in range(n_steps):
         preds_t = df_predict_all.iloc[t].values
-        y_t = y_true.iloc[t][0]
+        
+        y_t = y_true.iloc[t]
 
         # Weighted prediction
         y_hat_t = np.dot(weights, preds_t)
@@ -150,3 +155,69 @@ def EWA(df_predict_all, y_true, eta=0.5, loss_func="squared"):
     return pd.Series(predictions, index=df_predict_all.index, name="ewa_prediction"), weights_history
 
 
+import json
+from utils.maths import score
+from sklearn.linear_model import LinearRegression
+
+def search_fit_predict(model, X_train, y_train, X_test, y_test, param_grid={}):
+
+    results_counterparts = {}
+    
+    if os.path.exists(os.path.join(PROJECT_ROOT,"result",y_train.name,model.__name__,"best_params.json")):
+        with open(os.path.join(PROJECT_ROOT,"result",y_train.name,model.__name__,"best_params.json"), 'r') as f:
+            best_params = json.load(f)
+            print(f"\n🔍 Loaded pre-saved best_params for {model.__name__}: {best_params}")
+    
+    elif LinearRegression == model:
+        best_params = {}
+    
+    elif Prophet == model and not os.path.exists(os.path.join(PROJECT_ROOT,"result",y_train.name,model.__name__,"best_params.json")):
+        best_params = prophet_grid_search(y_train, param_grid, n_iter=150, n_splits=5, scoring="rmse", verbose=1)
+    
+    else:
+        print(f"\n🔍 No pre-saved best_params found for {model.__name__}, performing hyperparameter search...")
+        best_params = hyperparameters_searchs(model = model, grid=param_grid, X_train=X_train, y_train=y_train,n_iter=150)    
+    
+    if os.path.exists(os.path.join(PROJECT_ROOT,"result",y_train.name,model.__name__,"prediction_results.csv")):
+        print(f"\n🔍 Loaded pre-saved predictions for {model.__name__}")
+        results = pd.read_csv(os.path.join(PROJECT_ROOT,"result",y_train.name,model.__name__,"prediction_results.csv"))
+        if "ds" in results.columns:
+            results = results.drop(columns=["ds"])
+        if model.__name__ not in results.columns:
+            results.columns = [model.__name__]
+    else:
+        results = expanding_monthly_forecast(model, X_train, y_train, X_test, y_test, best_params)
+    
+
+    results_score = score(y_test, results)
+
+    results_counterparts[y_train.name] = (model, results, results_score, best_params)        
+    
+    result_path = os.path.join(PROJECT_ROOT, "result", y_train.name, model.__name__)
+    os.makedirs(result_path, exist_ok=True)
+    
+    with open(os.path.join(result_path, "score_prediction.json"), "w") as f:
+        json.dump(results_score, f, indent=4)
+ 
+    return results_counterparts
+
+if __name__ == "__main__":
+    import pandas as pd
+    from sklearn.ensemble import RandomForestRegressor
+    from utils.paths import PROJECT_ROOT
+    from utils.paths import PROCESSED_DATA
+    from data.data_preprocessing import datetime_indexation
+    from models.predict import expanding_monthly_forecast
+    from models.search_param import hyperparameters_searchs
+    import json
+    from utils.maths import score
+    import numpy as np
+    import os
+
+    X_test = datetime_indexation(pd.read_csv(os.path.join(PROCESSED_DATA, "X_test_processed.csv")))
+    X_train = datetime_indexation(pd.read_csv(os.path.join(PROCESSED_DATA, "X_train_processed.csv")))
+    y_test = datetime_indexation(pd.read_csv(os.path.join(PROCESSED_DATA, "y_test.csv")))
+    y_train = datetime_indexation(pd.read_csv(os.path.join(PROCESSED_DATA, "y_train.csv")))
+    X_train.head()
+
+    print(search_fit_predict(RandomForestRegressor, X_train, y_train, X_test, y_test))

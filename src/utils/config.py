@@ -1,3 +1,9 @@
+from sklearn.linear_model import LassoCV, LinearRegression
+from prophet import Prophet
+from sklearn.ensemble import RandomForestRegressor
+from xgboost import XGBRegressor
+import numpy as np
+
 cac40_tickers = {
  "AIR.PA": "Airbus",
     "AI.PA": "Air Liquide",
@@ -96,3 +102,40 @@ explanatory_variables = ['Oil_WTI',
 'Gold',
 'Aluminium',
 'Cotton']
+
+hyperparam_grid_forall_instance = {
+    RandomForestRegressor: {
+        "n_estimators": [100, 200, 500, 1000],
+        "max_depth": [None, 5, 10, 20, 50],
+        "min_samples_split": [2, 5, 10],
+        "min_samples_leaf": [1, 2, 4, 8],
+        "max_features": np.arange(1, 1000),
+        "bootstrap": [True, False]
+    },
+    XGBRegressor: {
+        "n_estimators": [100, 200, 500, 1000],
+        "max_depth": [3, 5, 7, 10],
+        "learning_rate": [0.01, 0.05, 0.1, 0.2],
+        "subsample": [0.6, 0.8, 1.0],
+        "colsample_bytree": [0.6, 0.8, 1.0],
+        "gamma": [0, 0.1, 0.3, 0.5],
+        "min_child_weight": [1, 3, 5],
+        "reg_alpha": [0, 0.01, 0.1, 1],
+        "reg_lambda": [1, 1.5, 2, 3]
+    },
+    LassoCV: {
+        "eps": np.linspace(1e-2, 1e-7, 1000),
+        "alphas": np.arange(50, 10000),
+        "cv": [3, 5, 7, 10],
+        "max_iter": [1000, 5000, 10000],
+        "tol": [1e-3, 1e-4, 1e-5],
+        "fit_intercept": [True, False],
+        "positive": [False, True]
+    },
+    Prophet: {
+        "changepoint_prior_scale": np.logspace(0.001, 0.5),
+        "seasonality_mode": ['multiplicative', "additive"],
+        "seasonality_prior_scale": np.logspace(0.01, 10)
+    },
+    LinearRegression: {}  # No hyperparameters for LinearRegression
+}

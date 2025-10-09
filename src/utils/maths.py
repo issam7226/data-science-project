@@ -1,13 +1,26 @@
 import numpy as np
 
-def func_t(t):
-    return t
+def score(y_true, y_pred):
+    """
+    Compute RMSE and MAPE between true and predicted values.
 
-def func_t_squared(t):
-    return t ** 2
+    Parameters
+    ----------
+    y_true : array-like
+        True target values.
+    y_pred : array-like
+        Predicted target values.
 
-def func_sin_t(t, period):
-    return np.sin(2 * np.pi * t / period)
+    Returns
+    -------
+    dict
+        Dictionary with 'RMSE', 'MAE' and 'MAPE' scores.
+    """
+    y_true = np.ravel(y_true)
+    y_pred = np.ravel(y_pred)
 
-def func_cos_t(t, period):
-    return np.cos(2 * np.pi * t / period)
+    rmse = np.sqrt(np.mean((y_true - y_pred) ** 2))
+    mape = np.mean(np.abs((y_true - y_pred) / y_true)) * 100
+    mae = np.mean(np.abs(y_true - y_pred))
+    print(f"RMSE: {rmse:.2f}, MAE: {mae:.2f}, MAPE: {mape:.2f}%")
+    return {"RMSE": rmse, "MAE": mae,"MAPE": mape}
