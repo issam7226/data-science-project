@@ -22,7 +22,7 @@ Thumbs.db
 /data/processed/*.csv
 /data/raw/*.csv
 *.h5
-/result/plot_variable/*.html
-
+*.html
+/result/*/*/prediction_results.csv
 # Secrets / configs
 .env
