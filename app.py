@@ -2,12 +2,8 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 import plotly.figure_factory as ff
-import numpy as np
-from utils.paths import PROJECT_ROOT
 from visualization.plot import plot_multi_predictions
-from utils.paths import PROCESSED_DATA
-from data.data_preprocessing import datetime_indexation
-from src.prediction_Bnp_CA import run_main
+from main_ML_times_series import run_main
 
 
 @st.cache_resource
