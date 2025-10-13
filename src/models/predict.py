@@ -4,6 +4,8 @@ import os
 from utils.paths import PROJECT_ROOT
 from prophet import Prophet  # Prophet import correct
 from models.search_param import hyperparameters_searchs, prophet_grid_search
+from sklearn.linear_model import LinearRegression
+import json
 
 def expanding_monthly_forecast(model, X_train, y_train, X_test, y_test, param={}):
     """
@@ -80,7 +82,7 @@ def expanding_monthly_forecast(model, X_train, y_train, X_test, y_test, param={}
     y_pred_series = y_pred_series.reindex(y_test.index)
     y_pred_series.name = model.__name__
 
-    # --- Save results ---
+    # --- Save y_pred ---
 
     name_target = y_test.columns[0] if isinstance(y_test, pd.DataFrame) else y_test.name
     result_path = os.path.join(PROJECT_ROOT, "result", name_target,model.__name__)
@@ -155,14 +157,36 @@ def EWA(df_predict_all, y_true, eta=0.5, loss_func="squared"):
     return pd.Series(predictions, index=df_predict_all.index, name="ewa_prediction"), weights_history
 
 
-import json
-from utils.maths import score
-from sklearn.linear_model import LinearRegression
 
 def search_fit_predict(model, X_train, y_train, X_test, y_test, param_grid={}):
-
-    results_counterparts = {}
-    
+    """ Searches for best hyperparameters, fits the model, and predicts on test set.    
+    Parameters  
+    ----------
+    model : object
+        Must implement .fit(X, y) and .predict(X)   
+    grid : dict
+        Dict of hyperparameters to sample from  
+    X_train : pd.DataFrame
+        Training features with DateTimeIndex
+    y_train : pd.Series
+        Training target with DateTimeIndex
+    X_test : pd.DataFrame
+        Test features with DateTimeIndex
+    y_test : pd.Series
+        Test target with DateTimeIndex
+    param_grid : dict, optional
+        Hyperparameter grid for search, by default {}
+    Returns
+    -------
+    model : object
+        Fitted model instance   
+    y_pred : pd.Series
+        Predictions on test set
+    best_params : dict
+        Best hyperparameters found
+    """
+    print(f"\n🔍 Starting search, fit, and predict for model {model.__name__} and stocks of {y_train.name}")
+### Load pre-saved best_params if they exist    
     if os.path.exists(os.path.join(PROJECT_ROOT,"result",y_train.name,model.__name__,"best_params.json")):
         with open(os.path.join(PROJECT_ROOT,"result",y_train.name,model.__name__,"best_params.json"), 'r') as f:
             best_params = json.load(f)
@@ -172,34 +196,28 @@ def search_fit_predict(model, X_train, y_train, X_test, y_test, param_grid={}):
         best_params = {}
     
     elif Prophet == model and not os.path.exists(os.path.join(PROJECT_ROOT,"result",y_train.name,model.__name__,"best_params.json")):
+        print(f"\n🔍 No pre-saved best_params found for {model.__name__}, performing hyperparameter search...")
         best_params = prophet_grid_search(y_train, param_grid, n_iter=150, n_splits=5, scoring="rmse", verbose=1)
     
     else:
         print(f"\n🔍 No pre-saved best_params found for {model.__name__}, performing hyperparameter search...")
         best_params = hyperparameters_searchs(model = model, grid=param_grid, X_train=X_train, y_train=y_train,n_iter=150)    
     
+### Use pre-saved predictions if they exist
     if os.path.exists(os.path.join(PROJECT_ROOT,"result",y_train.name,model.__name__,"prediction_results.csv")):
         print(f"\n🔍 Loaded pre-saved predictions for {model.__name__}")
-        results = pd.read_csv(os.path.join(PROJECT_ROOT,"result",y_train.name,model.__name__,"prediction_results.csv"))
-        if "ds" in results.columns:
-            results = results.drop(columns=["ds"])
-        if model.__name__ not in results.columns:
-            results.columns = [model.__name__]
+        y_pred = pd.read_csv(os.path.join(PROJECT_ROOT,"result",y_train.name,model.__name__,"prediction_results.csv"))
+        if "ds" in y_pred.columns:
+            y_pred = y_pred.drop(columns=["ds"])
+        if model.__name__ not in y_pred.columns:
+            y_pred.columns = [model.__name__]
     else:
-        results = expanding_monthly_forecast(model, X_train, y_train, X_test, y_test, best_params)
+        y_pred = expanding_monthly_forecast(model, X_train, y_train, X_test, y_test, best_params)
     
-
-    results_score = score(y_test, results)
-
-    results_counterparts[y_train.name] = (model, results, results_score, best_params)        
-    
-    result_path = os.path.join(PROJECT_ROOT, "result", y_train.name, model.__name__)
-    os.makedirs(result_path, exist_ok=True)
-    
-    with open(os.path.join(result_path, "score_prediction.json"), "w") as f:
-        json.dump(results_score, f, indent=4)
- 
-    return results_counterparts
+    if isinstance(y_pred, pd.Series):
+        y_pred = y_pred.to_frame()
+### Gives back model, predictions, scores and best_params
+    return model, y_pred, best_params
 
 if __name__ == "__main__":
     import pandas as pd

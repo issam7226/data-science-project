@@ -4,7 +4,7 @@ import pandas as pd
 import os 
 import numpy as np
 from utils.paths import PROJECT_ROOT
-import itertools
+import time
 from prophet import Prophet
 from sklearn.metrics import mean_squared_error, mean_absolute_percentage_error
 
@@ -53,6 +53,7 @@ def hyperparameters_searchs(model, grid, X_train, y_train, n_splits=5, n_iter=20
     # Define a time series split
     tscv = TimeSeriesSplit(n_splits=n_splits)
 
+    t1 = time.time()
     # Define randomized search
     search = RandomizedSearchCV(
         estimator=model(),
@@ -64,6 +65,9 @@ def hyperparameters_searchs(model, grid, X_train, y_train, n_splits=5, n_iter=20
         random_state=random_state,
         verbose=verbose, error_score='raise'
     )
+
+    t2 = time.time()
+    print(f"\n⏱️ TimeSeriesSplit and RandomizedSearchCV setup took {t2 - t1:.2f} seconds.")
 
     # Fit search
     search.fit(X_train, y_train)
@@ -137,6 +141,8 @@ def prophet_grid_search(y_train, grid, n_iter=150, n_splits=5, scoring="rmse", v
     if verbose:
         print(f"⏱️ Testing {len(param_combinations)} Prophet configurations over {n_splits} folds...")
 
+    t1 = time.time()
+
     for i, params in enumerate(param_combinations, 1):
         scores = []
 
@@ -171,11 +177,14 @@ def prophet_grid_search(y_train, grid, n_iter=150, n_splits=5, scoring="rmse", v
         if verbose:
             print(f"[{i}/{len(param_combinations)}] Params={params} → {scoring.upper()}={mean_score:.4f}")
 
+    t2 = time.time()
+    
+    print(f"\n⏱️ Prophet grid search completed in {t2 - t1:.2f} seconds.")
     # Sort by score (ascending = better)
     results_df = pd.DataFrame(results).sort_values(by=scoring).reset_index(drop=True)
     best_params = results_df.iloc[0].drop(columns=[scoring]).to_dict()
-
-    del best_params[score]
+    # Remove any non-hyperparameter keys if present
+    best_params.pop("rmse", None)
 
     # === Save results ===
     result_path = os.path.join(PROJECT_ROOT, "result", y_train.name,"Prophet")

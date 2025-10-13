@@ -1,11 +1,16 @@
 import numpy as np
 import pandas as pd
 import time
-from utils import paths
-from utils.config import target_variable, explanatory_variables
+from utils.config import explanatory_variables
 import os
 from sklearn.pipeline import Pipeline
 from sklearn.base import BaseEstimator, TransformerMixin
+from sklearn.preprocessing import MinMaxScaler, StandardScaler, OneHotEncoder
+from sklearn.impute import SimpleImputer
+from sklearn.compose import ColumnTransformer
+from utils.config import explanatory_variables
+from data.data_preprocessing import AddDeterministicVariables  # If this is a custom transformer
+
 
 ######### Basic Data Preprocessing Functions ########
 
@@ -223,6 +228,79 @@ def test_date_features_extractor():
 def test():
     test_date_features_extractor()
     test_shift_series_transformer()
+
+
+
+def preprocess_target_variables(y_train: pd.DataFrame, y_test: pd.DataFrame) -> tuple[dict, pd.DataFrame, pd.DataFrame]:
+    """
+    Fit MinMaxScaler per target, transform log of y values.
+    Returns scalers dict, y_train_processed, y_test_processed
+    """
+    scalers = {}
+    y_train_processed = pd.DataFrame(index=y_train.index, columns=y_train.columns)
+    y_test_processed = pd.DataFrame(index=y_test.index, columns=y_test.columns)
+
+    for col in y_train.columns:
+        scaler = MinMaxScaler().set_output(transform="pandas")
+        scalers[col] = scaler
+        y_train_processed[col] = scaler.fit_transform(np.log(y_train[[col]]))
+        y_test_processed[col] = scaler.transform(np.log(y_test[[col]]))
+
+    return scalers, y_train_processed, y_test_processed
+
+
+def build_full_pipeline(period=5):
+    """
+    Build the preprocessing pipeline for explanatory variables.
+    Includes deterministic variables, scaling, encoding, etc.
+    """
+    numeric_features = explanatory_variables
+    bounded_features = ["sin_t", "cos_t"]
+    features_to_bound = ["t", "t_squared"]
+    categorical_features = ["dayofweek", "month", "day"]
+
+    numeric_transformer = Pipeline([
+        ("imputer", SimpleImputer(strategy="mean")),
+        ("scaler", StandardScaler())
+    ])
+
+    numeric_to_bound = Pipeline([
+        ("Min_Max_Scaler", MinMaxScaler())
+    ])
+
+    bounded_transformer = "passthrough"
+
+    categorical_transformer = Pipeline([
+        ("encoder", OneHotEncoder(handle_unknown="ignore", sparse_output=False))
+    ])
+
+    processor = ColumnTransformer([
+        ("num", numeric_transformer, numeric_features),
+        ("bounded", bounded_transformer, bounded_features),
+        ("Min_Max_Bounded", numeric_to_bound, features_to_bound),
+        ("cat", categorical_transformer, categorical_features)
+    ]).set_output(transform="pandas")
+
+    full_pipeline = Pipeline([
+        ("determinist", AddDeterministicVariables(period=period)),
+        ("processor", processor)
+    ])
+
+    return full_pipeline
+
+
+def save_processed_data(X_train_processed, X_test_processed, y_train_processed, y_test_processed, processed_dir="data/processed"):
+    """
+    Save preprocessed datasets to CSV files.
+    """
+    os.makedirs(processed_dir, exist_ok=True)
+
+    X_train_processed.to_csv(os.path.join(processed_dir, "X_train_processed.csv"))
+    X_test_processed.to_csv(os.path.join(processed_dir, "X_test_processed.csv"))
+    y_train_processed.to_csv(os.path.join(processed_dir, "y_train_processed.csv"))
+    y_test_processed.to_csv(os.path.join(processed_dir, "y_test_processed.csv"))
+
+    print(f"✅ Preprocessed data saved in {processed_dir}")
 
 if __name__ == "__main__":
     test()

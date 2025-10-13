@@ -1,5 +1,5 @@
 {
-    "changepoint_prior_scale": 1.1537243023431578,
+    "changepoint_prior_scale": 1.0260857905932455,
     "seasonality_mode": "additive",
-    "seasonality_prior_scale": 43.754266547555716
+    "seasonality_prior_scale": 4784.052295445722
 }
