@@ -29,6 +29,10 @@ def build_full_dataset(start=config.DEFAULT_START, end=config.DEFAULT_END):
     macro = download_macro_data(start, end)
     bond = download_bond_data(start, end)
     full = pd.concat([cac40, macro, bond], axis=1)
+    os.makedirs(paths.RAW_DATA, exist_ok=True)
+    save_path = os.path.join(paths.RAW_DATA, "full_cac40_macro_dataset.csv")
+    full.dropna(axis=1).to_csv(save_path)
+    print(f"✅ Dataset saved to: {save_path}")
     return full
 
 if __name__ == "__main__":

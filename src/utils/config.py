@@ -44,6 +44,7 @@ cac40_tickers = {
 }
 
 macro_tickers = {
+    "^GDAXI": "DAX30_Index",
     "^FCHI": "CAC40_Index",
     "CL=F": "Oil_WTI",
     "BZ=F": "Oil_Brent",
@@ -61,40 +62,10 @@ DEFAULT_START = "2015-01-02"
 DEFAULT_END = "2025-01-01"
 
 
-target_variable = ['Airbus',
-'Air Liquide',
-'Alstom',
-'ArcelorMittal',
-'AXA',
+target_variables = [
 'BNP Paribas',
-'Capgemini',
-'Carrefour',
-'Crédit Agricole',
-'Vinci',
-'Engie',
-'EssilorLuxottica',
-'Hermès',
-'Kering',
-"L'Oréal",
-'LVMH',
-'Michelin',
-'Orange',
-'Publicis',
-'Pernod Ricard',
 'Société Générale',
-'Schneider Electric',
-'Sanofi',
-'Stellantis',
-'STMicroelectronics',
-'Technip Energies',
-'Thales',
-'Unibail-Rodamco-Westfield',
-'Worldline',
-'Danone',
-'Legrand',
-'Unilever',
-'Saint-Gobain',
-'CAC40_Index']
+'CAC40_Index',"DAX30_Index"]
 
 
 explanatory_variables = ['Oil_WTI',

@@ -4,7 +4,7 @@ import plotly.express as px
 import plotly.figure_factory as ff
 from visualization.plot import plot_multi_predictions
 from main_ML_times_series import run_main
-
+from utils.config import target_variables
 
 @st.cache_resource
 def load_main_results():
@@ -14,7 +14,7 @@ y, df_dict = load_main_results()
 
 # ====== PAGE CONFIG ======
 st.set_page_config(
-    page_title="Study of BNP & Crédit Agricole Stocks",
+    page_title="Study of CAC40 & DAX30 Stocks",
     layout="wide"
 )
 
@@ -43,7 +43,7 @@ def front_page():
         unsafe_allow_html=True
     )
     st.markdown(
-        "<div style='text-align:center;color:white'><h1>Study of BNP & Crédit Agricole Stocks</h1></div>",
+        "<div style='text-align:center;color:white'><h1>Study of Study of CAC40 & DAX30 Stocks</h1></div>",
         unsafe_allow_html=True
     )
 
@@ -82,18 +82,18 @@ def plot_qq(df, company, model):
 # ====== ML TIME SERIES PAGE ======
 def ml_timeseries_page():
     st.header("🤖 ML for Time Series")
-    st.markdown("### Explore model predictions for BNP Paribas and Crédit Agricole")
+    st.markdown("### Explore model predictions for CAC40Index, DAX30Index, BNP Paribas and Crédit Agricole")
 
     st.sidebar.header("Filters")
     company_choice = st.sidebar.radio(
         "Select Company",
-        ["General predictions", "BNP Paribas", "Crédit Agricole"]
+        ["General predictions"]+target_variables
     )
 
     if company_choice == "General predictions":
         st.subheader("📊 General Predictions Overview")
         # Load and display general overview plots for both companies
-        for company in ["BNP Paribas", "Crédit Agricole"]:
+        for company in target_variables:
             st.markdown(f"### {company}")
             general_df = df_dict[company]
             plot_multi_predictions(y[company], general_df, True)
@@ -107,18 +107,16 @@ def ml_timeseries_page():
         st.subheader(f"{model_choice} Results for {company_choice}")
 
         # Display plots
-        col1, col2 = st.columns(2)
+        col1 = st.columns(1)
         with col1:
             plot_predictions(y, company_choice,model_choice)
-        with col2:
-            plot_residuals(y, company_choice, model_choice)
 
 
 
 # ====== OTHER PAGES ======
 def greeks_page():
     st.header("📈 Greeks")
-    st.info("This page will display option Greeks (Delta, Gamma, Vega, Theta, Rho) for BNP and Crédit Agricole stocks.")
+    st.info("This page will display option Greeks (Delta, Gamma, Vega, Theta, Rho) Study of CAC40 & DAX30 Stocks.")
 
 def monte_carlo_page():
     st.header("🎲 Monte Carlo Portfolio Simulation")
@@ -126,7 +124,7 @@ def monte_carlo_page():
 
 def var_page():
     st.header("📉 Value at Risk (VaR)")
-    st.info("This page will estimate VaR for BNP and Crédit Agricole portfolios.")
+    st.info("This page will estimate VaR for Study of CAC40 & DAX30 Stocks portfolios.")
 
 def risk_analysis_page():
     st.header("⚠️ Risk Analysis")

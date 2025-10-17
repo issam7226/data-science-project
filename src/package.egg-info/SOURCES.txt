@@ -4,8 +4,10 @@ src/data/__init__.py
 src/data/data_preprocessing.py
 src/data/load_data.py
 src/data/make_dataset.py
+src/data/transformers.py
 src/models/__init__.py
 src/models/predict.py
+src/models/run_models.py
 src/models/search_param.py
 src/package.egg-info/PKG-INFO
 src/package.egg-info/SOURCES.txt

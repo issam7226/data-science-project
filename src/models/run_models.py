@@ -16,49 +16,55 @@ def process_model_target(model, col,
                          X_test, y_test, 
                          scalar, param_grid, 
                          project_root):
-    try:
-        print(f"\n🔍 Processing model: {model.__name__} for target: {col}")
 
-        # 1️⃣ Fit + predict
-        model_, y_pred_, best_params = search_fit_predict(
-            model,
-            X_train,
-            y_train[col],
-            X_test,
-            y_test[col],
-            param_grid[model]
-        )
+    print(f"\n🔍 Processing model: {model.__name__} for target: {col}")
 
-        # 2️⃣ Inverse transform + exp
-        true_pred = np.exp(scalar[col].inverse_transform(y_pred_).flatten())
-        y_pred = pd.Series(true_pred, index=y_test.index, name=model.__name__)
+    # 1️⃣ Fit + predict
+    model_, y_pred_, best_params = search_fit_predict(
+        model,
+        X_train,
+        y_train[col],
+        X_test,
+        y_test[col],
+        param_grid[model]
+    )
+
+    # 2️⃣ Inverse transform + exp
+    true_pred = np.exp(scalar[col].inverse_transform(y_pred_).flatten())
+    y_pred = pd.Series(true_pred, index=y_test.index, name=model.__name__)
+
+    print(y_test)
+    print(y_pred)
 
 
+    # 3️⃣ Scoring
+    score_value = score(y_test[col], y_pred)
+    
+    print(f"Model: {model.__name__}, Target: {col}")
+    print(" | ".join(f"{k}: {v:.4f}" for k, v in score_value.items()))
 
-        # 3️⃣ Scoring
-        score_value = score(y_test[col], y_pred)
-        print(f"Model: {model.__name__}, Target: {col}")
-        print(" | ".join(f"{k}: {v:.4f}" for k, v in score_value.items()))
+    print(" | ".join(f"{k}: {v:.4f}" for k, v in best_params.items()))
 
-        # 4️⃣ Save score
-        result_path = os.path.join(project_root, "result", col, model.__name__)
-        os.makedirs(result_path, exist_ok=True)
+    # 4️⃣ Save score
+    result_path = os.path.join(project_root, "result", col, model.__name__)
+    os.makedirs(result_path, exist_ok=True)
 
-        score_path = os.path.join(result_path, "score_prediction.json")
-        with open(score_path, "w") as f:
-            json.dump(score_value, f, indent=4)
+    score_path = os.path.join(result_path, "score_prediction.json")
+    with open(score_path, "w") as f:
+        json.dump(score_value, f, indent=4)
 
-        # Return results for aggregation
-        return {
-            "col": col,
-            "model": model.__name__,
-            "y_pred": y_pred,
-            "score": score_value
-        }
+    score_path = os.path.join(result_path, "best_params.json")
+    with open(best_params, "w") as f:
+        json.dump(best_params, f, indent=4)
 
-    except Exception as e:
-        print(f"❌ Error for model {model.__name__} / target {col}: {e}")
-        return None
+    # Return results for aggregation
+    return {
+        "col": col,
+        "model": model.__name__,
+        "y_pred": y_pred,
+        "score": score_value, "best_params": best_params
+    }
+
 
 
 # --- ⚡ Parallel execution ---
@@ -108,7 +114,7 @@ def run_all_models(instances, y_train_processed, X_train_processed,
         print(f"\n📁 All predictions saved to: {output_path}")
 
         # Plot results
-        plot_multi_predictions(y[col], dict_values_pred[col])
+        plot_multi_predictions(y[col], dict_values_pred[col],show=True)
 
     print("\n✅ All models processed successfully.")
     return dict_values_pred
